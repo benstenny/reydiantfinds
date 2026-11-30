@@ -7,7 +7,7 @@ import { formatCents } from "@/lib/money";
  * as Google's terms require; so the prompt asks for a short, fixed shape.
  */
 
-export const DAILY_AI_LIMIT = 30;
+export const DAILY_AI_LIMIT = 50;
 
 const text = (max: number) =>
   z

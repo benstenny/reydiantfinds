@@ -76,7 +76,7 @@ const SECTIONS: Section[] = [
     title: "Good to know",
     intro: "A few things worth remembering.",
     points: [
-      "Price help and the monthly summary share 30 AI checks a day.",
+      "Price help and the monthly summary share 50 AI checks a day.",
       "Delete forever, at the bottom of a piece's edit page, removes it with its sale, profit and photos. It can't be undone.",
       "Log out is at the bottom of Settings.",
     ],

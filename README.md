@@ -127,7 +127,7 @@ It costs a few cents a month at this shop's volume, but needs a Google billing a
 4. Paste the key into `.env.local` as `GEMINI_API_KEY=...` (and into Vercel's environment variables
    when you deploy). Restart the app.
 5. Run [`supabase/migrations/0004_ai_usage.sql`](supabase/migrations/0004_ai_usage.sql) in the Supabase
-   SQL Editor if you haven't. The app then allows at most 30 price checks a day.
+   SQL Editor if you haven't. The app then allows at most 50 AI checks a day (price checks and summaries together).
 
 Google's terms for Search grounding: the answer is shown exactly as Gemini returns it, with Google's
 search suggestions, and is never saved.
