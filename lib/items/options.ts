@@ -46,6 +46,44 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
 export const CONDITIONS = ["New with tags", "Like new", "Excellent", "Good", "Fair"] as const;
 export type Condition = (typeof CONDITIONS)[number];
 
+/**
+ * Basic colors for the Color dropdown. Stored as plain text, so items saved before the
+ * dropdown (e.g. "Light wash") keep their color; see `colorOptions`.
+ */
+export const COLORS = [
+  "Black",
+  "White",
+  "Cream",
+  "Grey",
+  "Beige",
+  "Brown",
+  "Red",
+  "Pink",
+  "Orange",
+  "Yellow",
+  "Green",
+  "Blue",
+  "Navy",
+  "Purple",
+  "Denim",
+  "Multicolor",
+] as const;
+
+/**
+ * Which color the dropdown starts on: the matching basic color (ignoring case), the item's
+ * own older text if it isn't one, or "" when it has none.
+ */
+export function selectedColor(current?: string | null): string {
+  const value = current?.trim() ?? "";
+  return COLORS.find((c) => c.toLowerCase() === value.toLowerCase()) ?? value;
+}
+
+/** The dropdown's choices, with the item's older color first so editing never loses it. */
+export function colorOptions(current?: string | null): string[] {
+  const selected = selectedColor(current);
+  return !selected || (COLORS as readonly string[]).includes(selected) ? [...COLORS] : [selected, ...COLORS];
+}
+
 /** The three photos she takes of each item, in the order she takes them. */
 export const PHOTO_SLOTS = ["front", "back", "styled"] as const;
 export type PhotoSlot = (typeof PHOTO_SLOTS)[number];

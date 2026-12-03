@@ -12,6 +12,8 @@ import { formatCents } from "@/lib/money";
 import { suggestPrices, type FeePreset, type PricingSettings } from "@/lib/pricing";
 import { formatInches, measurementField, measurementsFor, type Measurements } from "@/lib/items/measurements";
 import {
+  colorOptions,
+  selectedColor,
   CONDITIONS,
   FORM_STATUSES,
   PHOTO_SLOTS,
@@ -378,7 +380,7 @@ function ItemFields({
             <TextField name="brand" label="Brand" values={values} errors={errors} />
             <TextField name="size" label="Size" values={values} errors={errors} placeholder="M, W28, US 8" />
           </div>
-          <TextField name="color" label="Color" values={values} errors={errors} />
+          <ColorSelect values={values} errors={errors} />
 
           <Chips
             name="condition"
@@ -554,7 +556,7 @@ function TextField({
   errors,
   placeholder,
 }: {
-  name: "brand" | "size" | "color";
+  name: "brand" | "size";
   label: string;
   values: ItemFormDefaults;
   errors: FieldErrors;
@@ -570,6 +572,34 @@ function TextField({
         aria-invalid={errors[name] ? true : undefined}
         className={inputClass}
       />
+    </Field>
+  );
+}
+
+/** Basic colors in a native dropdown (the iPhone shows its picker wheel). Empty = not set. */
+function ColorSelect({ values, errors }: { values: ItemFormDefaults; errors: FieldErrors }) {
+  return (
+    <Field label="Color" htmlFor="color" error={errors.color}>
+      <div className="relative">
+        <select
+          id="color"
+          name="color"
+          defaultValue={selectedColor(values.color)}
+          aria-invalid={errors.color ? true : undefined}
+          className={`${inputClass} appearance-none pr-10`}
+        >
+          <option value="">Pick a color</option>
+          {colorOptions(values.color).map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+        <ChevronRightIcon
+          size={18}
+          className="pointer-events-none absolute inset-y-0 right-4 my-auto rotate-90 text-muted"
+        />
+      </div>
     </Field>
   );
 }
