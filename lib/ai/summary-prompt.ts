@@ -68,7 +68,7 @@ export function buildSummaryPrompt(f: SummaryFacts): string {
     ? f.stale.map((s) => `${s.title} (${s.days} days)`).join("; ")
     : "none";
 
-  return `You're a warm, practical coach for a new thrift reseller (Y2K and vintage clothing, sells on Depop, Instagram and at flea markets). Her goal for the first months is learning what sells. Write her a short note about ${monthLabel(f.month)} using ONLY the facts below. Never invent numbers, items, brands or trends that aren't in the facts.
+  return `You're a warm, practical coach for a new thrift reseller (Y2K and vintage clothing, sells on Depop, Instagram, Bloom and at flea markets). Her goal for the first months is learning what sells. Write her a short note about ${monthLabel(f.month)} using ONLY the facts below. Never invent numbers, items, brands or trends that aren't in the facts.
 
 Facts for ${monthLabel(f.month)}:
 Sales ${$(f.sales)}; paid for those items ${$(f.itemCosts)}; fees ${$(f.fees)}; shipping ${$(f.shipping)}; expenses ${$(f.expenses)}${expenses ? ` (${expenses})` : ""}; profit ${$(f.profit)}.

@@ -21,7 +21,7 @@ export function profitMargin(profit: number, soldPrice: number): number | null {
   return Math.round((profit / soldPrice) * 100);
 }
 
-/** What the platform's fee preset takes at this price. Instagram and flea market are 0% by default. */
+/** What the platform's fee preset takes at this price. Instagram, Bloom and flea market are 0% by default. */
 export function feesFor(platform: Platform, price: number, presets: FeePresets): number {
   return platformFee(price, presets[platform]);
 }
@@ -31,10 +31,23 @@ export function isHandedOver(platform: Platform): boolean {
   return platform === "FLEA_MARKET";
 }
 
-/** Depop pays through Depop; Instagram and market sales need to say how she was paid. */
-export function needsPaymentMethod(platform: Platform): boolean {
-  return platform !== "DEPOP";
+/** The apps that pay her themselves; the payment method is the app's name. */
+const PAID_BY_APP = ["DEPOP", "BLOOM"] as const satisfies readonly (Platform & PaymentMethod)[];
+type PaidByApp = (typeof PAID_BY_APP)[number];
+
+function isPaidByApp(platform: Platform): platform is PaidByApp {
+  return (PAID_BY_APP as readonly Platform[]).includes(platform);
 }
+
+/** Depop and Bloom pay her themselves; Instagram and market sales need to say how she was paid. */
+export function needsPaymentMethod(platform: Platform): boolean {
+  return !isPaidByApp(platform);
+}
+
+/** The payment methods she picks herself (not the apps that pay her). */
+export const PICKED_PAYMENT_METHODS = PAYMENT_METHODS.filter(
+  (m): m is Exclude<PaymentMethod, PaidByApp> => !(PAID_BY_APP as readonly string[]).includes(m),
+);
 
 /** The other places it's still listed, so she can take it down there. */
 export function takeDownFrom(listedOn: readonly Platform[], soldOn: Platform): Platform[] {
@@ -74,8 +87,8 @@ const emptyToUndefined = (v: unknown) => (v === "" || v === null ? undefined : v
 
 /**
  * The "Mark as sold" form. Used in the browser for instant feedback and again on the
- * server (the real check). Shipping is forced to 0 for flea market sales; Depop sales
- * are paid through Depop.
+ * server (the real check). Shipping is forced to 0 for flea market sales; Depop and
+ * Bloom sales are paid through the app.
  */
 export const saleFormSchema = z
   .object({
@@ -103,7 +116,7 @@ export const saleFormSchema = z
   .transform((v) => ({
     ...v,
     shipping: isHandedOver(v.platform) ? 0 : v.shipping,
-    paymentMethod: (needsPaymentMethod(v.platform) ? v.paymentMethod : "DEPOP") as PaymentMethod,
+    paymentMethod: (isPaidByApp(v.platform) ? v.platform : v.paymentMethod) as PaymentMethod,
   }));
 
 export type SaleFormInput = z.input<typeof saleFormSchema>;

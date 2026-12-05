@@ -12,12 +12,12 @@ import { centsToInput, formatCents, parseMoneyToCents } from "@/lib/money";
 import type { FeePresets } from "@/lib/pricing";
 import {
   PAYMENT_METHOD_LABELS,
-  PAYMENT_METHODS,
   PLATFORM_LABELS,
   PLATFORMS,
   type Platform,
 } from "@/lib/items/options";
 import {
+  PICKED_PAYMENT_METHODS,
   SALE_FORM_FIELDS,
   feesFor,
   isHandedOver,
@@ -36,7 +36,7 @@ type Props = {
 };
 
 const PLATFORM_OPTIONS = PLATFORMS.map((p) => ({ value: p, label: PLATFORM_LABELS[p] }));
-const PAYMENT_OPTIONS = PAYMENT_METHODS.filter((m) => m !== "DEPOP").map((m) => ({ value: m, label: PAYMENT_METHOD_LABELS[m] }));
+const PAYMENT_OPTIONS = PICKED_PAYMENT_METHODS.map((m) => ({ value: m, label: PAYMENT_METHOD_LABELS[m] }));
 
 function localToday() {
   const d = new Date();

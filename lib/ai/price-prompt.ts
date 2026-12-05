@@ -52,7 +52,7 @@ export function buildPricePrompt(item: PriceHelpInput, settings: { minPrice: num
     .filter(Boolean)
     .join("\n");
 
-  return `You help a small secondhand clothing seller (thrifted Y2K and vintage, US) price one item for Depop, Instagram or a flea market.
+  return `You help a small secondhand clothing seller (thrifted Y2K and vintage, US) price one item for Depop, Instagram, Bloom or a flea market.
 
 ${details}
 

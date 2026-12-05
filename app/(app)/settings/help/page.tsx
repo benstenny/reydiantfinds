@@ -35,7 +35,7 @@ const SECTIONS: Section[] = [
     title: "Sell it",
     intro: "Open the piece and tap Mark as sold. Your profit shows right away.",
     steps: [
-      "Pick where it sold: Depop, Instagram or flea market.",
+      "Pick where it sold: Depop, Instagram, Bloom or flea market.",
       "Enter what it sold for. Fees fill in for you.",
       "Enter the shipping you paid.",
       "For Instagram and markets, pick how they paid: Venmo, Zelle or cash.",

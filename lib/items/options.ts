@@ -19,12 +19,13 @@ export const FORM_STATUSES = ["SOURCED", "NEEDS_PHOTOS", "LISTED"] as const sati
  * Places she sells. An item can be listed on any of them at once (`listedOn`
  * is a list) and sells on exactly one (`soldPlatform`).
  */
-export const PLATFORMS = ["DEPOP", "INSTAGRAM", "FLEA_MARKET"] as const;
+export const PLATFORMS = ["DEPOP", "INSTAGRAM", "BLOOM", "FLEA_MARKET"] as const;
 export type Platform = (typeof PLATFORMS)[number];
 
 export const PLATFORM_LABELS: Record<Platform, string> = {
   DEPOP: "Depop",
   INSTAGRAM: "Instagram",
+  BLOOM: "Bloom",
   FLEA_MARKET: "Flea market",
 };
 
@@ -33,11 +34,13 @@ export function sortPlatforms(platforms: readonly Platform[]): Platform[] {
   return PLATFORMS.filter((p) => platforms.includes(p));
 }
 
-export const PAYMENT_METHODS = ["DEPOP", "VENMO", "ZELLE", "CASH"] as const;
+/** DEPOP and BLOOM mean the app paid her; she only picks Venmo, Zelle or cash. */
+export const PAYMENT_METHODS = ["DEPOP", "BLOOM", "VENMO", "ZELLE", "CASH"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   DEPOP: "Depop",
+  BLOOM: "Bloom",
   VENMO: "Venmo",
   ZELLE: "Zelle",
   CASH: "Cash",

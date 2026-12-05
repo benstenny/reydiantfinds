@@ -31,7 +31,7 @@ const EMPTY_FILTER: Record<Exclude<Filter, "all">, { message: string; hint: stri
   },
   listed: {
     message: "Nothing is listed yet.",
-    hint: "Tap “Mark listed” on a find once it’s up on Depop, Instagram or at a market.",
+    hint: "Tap “Mark listed” on a find once it’s up on Depop, Instagram, Bloom or at a market.",
   },
   shipped: {
     message: "Nothing shipped yet.",

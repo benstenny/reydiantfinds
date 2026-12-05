@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   feesFor,
+  PICKED_PAYMENT_METHODS,
   parseSaleForm,
   profitMargin,
   saleDefaults,
@@ -117,6 +118,18 @@ describe("parseSaleForm", () => {
     expect(!result.ok && result.errors.paymentMethod).toBe("Pick how you were paid.");
     const ok = parseSaleForm(form({ platform: "INSTAGRAM", fees: "0", paymentMethod: "VENMO" }));
     expect(ok.ok && ok.values.paymentMethod).toBe("VENMO");
+  });
+
+  it("doesn't ask how she was paid for Bloom sales: Bloom pays her", () => {
+    const result = parseSaleForm(form({ platform: "BLOOM", fees: "0", paymentMethod: "" }));
+    expect(result.ok && result.values).toMatchObject({ platform: "BLOOM", paymentMethod: "BLOOM", shipping: 450 });
+    // A stale pick from switching platforms in the form doesn't stick.
+    const stale = parseSaleForm(form({ platform: "BLOOM", fees: "0", paymentMethod: "VENMO" }));
+    expect(stale.ok && stale.values.paymentMethod).toBe("BLOOM");
+  });
+
+  it("only offers Venmo, Zelle and cash as picks", () => {
+    expect(PICKED_PAYMENT_METHODS).toEqual(["VENMO", "ZELLE", "CASH"]);
   });
 
   it("drops shipping for flea market sales and treats blank amounts as $0", () => {

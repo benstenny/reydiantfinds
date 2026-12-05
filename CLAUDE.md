@@ -9,7 +9,8 @@ matter more than feature count. Build the smallest thing that works, then add on
 Two views of one app: a phone PWA (primary) and a desktop web view (same routes, more room).
 
 ## The shop (from her business plan, Nov 2026)
-- Sells on **Depop**, **Instagram** and at **flea markets** (Instagram and markets are paid by Venmo,
+- Sells on **Depop**, **Instagram**, **Bloom** and at **flea markets** (Bloom pays her itself, like Depop;
+  Instagram and markets are paid by Venmo,
   Zelle or cash). An item can be listed in several places at once.
 - Sources from Thrift Vintage Fashion, OC Rag House, Goodwill, Salvation Army. About 1 hour and
   up to 20 lb per trip.
@@ -42,7 +43,7 @@ Two views of one app: a phone PWA (primary) and a desktop web view (same routes,
 ## Out of Scope
 Direct marketplace API integrations (Depop's API is partner-only), multi-user accounts, payments,
 tax reporting, offline mode (assume constant internet), returns (all sales are final),
-copy-paste listing text. Depop, Instagram and flea market are labels on an item, not integrations.
+copy-paste listing text. Depop, Instagram, Bloom and flea market are labels on an item, not integrations.
 
 ## Data Model (keep it flat)
 `items` table:
@@ -53,9 +54,9 @@ copy-paste listing text. Depop, Instagram and flea market are labels on an item,
 - washed (bool): the one prep step that can't be worked out from other fields
 - source, sourceCost (cents), acquiredDate, storageLocation
 - status: SOURCED | NEEDS_PHOTOS | LISTED | SOLD | SHIPPED (RETURNED exists but has no UI: final sale)
-- listedOn: list of platforms (DEPOP, INSTAGRAM, FLEA_MARKET; empty = not listed), listPrice (cents), listedDate
+- listedOn: list of platforms (DEPOP, INSTAGRAM, BLOOM, FLEA_MARKET; empty = not listed), listPrice (cents), listedDate
 - Sale fields, empty until sold: soldPlatform (one of the three), soldPrice, soldDate,
-  platformFees, shippingCost (all cents), paymentMethod (VENMO | ZELLE | CASH | DEPOP), buyerNotes
+  platformFees, shippingCost (all cents), paymentMethod (VENMO | ZELLE | CASH | DEPOP | BLOOM), buyerNotes
 - Shipping: shippedDate, shipProofPath (photo taken before sealing the package)
 - archivedAt (soft delete). "Delete forever" on the item page is the owner-approved hard delete:
   removes the row (sale and profit included) and its photos; needs migration 0005
@@ -63,7 +64,7 @@ copy-paste listing text. Depop, Instagram and flea market are labels on an item,
 `expenses` table: spentOn, kind (SUPPLIES | UPKEEP | OTHER), amount (cents), note.
 What she paid for items is not an expense; it lives on the item.
 
-`settings` (one row): fee presets per platform (Instagram and flea market 0%; Depop is a preset, never hardcoded),
+`settings` (one row): fee presets per platform (Instagram, Bloom and flea market 0%; Depop is a preset, never hardcoded),
 stale_days (30), min_price (cents, $10), haggle_room (cents, $3), ship_within_days (5),
 inventory_budget and upkeep_budget (cents per month), sources and storage_spots (suggestion lists),
 last-used defaults.

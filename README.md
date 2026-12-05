@@ -45,7 +45,8 @@ saying it isn't connected yet. That's expected. Do step 2 next.
    [`supabase/migrations/0002_business_plan.sql`](supabase/migrations/0002_business_plan.sql), then
    [`supabase/migrations/0003_instagram.sql`](supabase/migrations/0003_instagram.sql), then
    [`supabase/migrations/0004_ai_usage.sql`](supabase/migrations/0004_ai_usage.sql) (the daily cap for price help), then
-   [`supabase/migrations/0005_allow_full_delete.sql`](supabase/migrations/0005_allow_full_delete.sql) (lets "Delete forever" remove sold items).
+   [`supabase/migrations/0005_allow_full_delete.sql`](supabase/migrations/0005_allow_full_delete.sql) (lets "Delete forever" remove sold items), then
+   [`supabase/migrations/0006_bloom.sql`](supabase/migrations/0006_bloom.sql) (adds Bloom as a place to sell).
    Together they create the items, categories, expenses and settings tables, the private photo
    bucket, and the security rules. Run each file once, in order.
    **Already set up before?** Just run the files you haven't run yet.
@@ -62,7 +63,7 @@ saying it isn't connected yet. That's expected. Do step 2 next.
    - **Secret key** (`sb_secret_...`): same page. Paste it into `SUPABASE_SECRET_KEY`. Keep this one
      private. It can read and change everything.
 6. **Check the Depop fee.** The database starts with a guess for Depop fees (3.3% + $0.45) and
-   0% for Instagram and flea markets. Check what Depop actually charges you, then edit it in **Table Editor >
+   0% for Instagram, Bloom and flea markets. Check what Depop actually charges you, then edit it in **Table Editor >
    settings > fee_presets**. The same row holds your lowest price ($10), haggle room ($3), monthly
    budgets ($130 stock, $70 upkeep), your usual stores and your bins. A settings screen comes later.
 7. **Restart the app** (stop `npm run dev` with Ctrl+C and start it again), then log in.

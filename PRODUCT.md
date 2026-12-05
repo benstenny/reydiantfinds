@@ -28,8 +28,8 @@ It's the single place her numbers and her prep checklist live.
 ## Operating Context
 - Sources at Thrift Vintage Fashion, OC Rag House, Goodwill and Salvation Army (about 1 hour, up to 20 lb a trip).
 - Washes at a laundromat, steams at home, photographs on a mannequin, stores items in Costco bins (Tops bin, Bottoms bin).
-- Sells on Depop, Instagram and at flea markets; an item can be listed in several places at once.
-  Instagram and market sales are paid by Venmo, Zelle or cash.
+- Sells on Depop, Instagram, Bloom and at flea markets; an item can be listed in several places at once.
+  Depop and Bloom pay her through the app; Instagram and market sales are paid by Venmo, Zelle or cash.
 - Packs at home and drops at the post office within 3-5 days of a sale. All sales are final; she
   photographs each item before sealing the package as proof.
 - Uses it standing up in stores, at a flea-market table, and at home. Assume a constant internet connection.

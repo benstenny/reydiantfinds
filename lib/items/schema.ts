@@ -55,7 +55,7 @@ const platformList = z
   .string()
   .optional()
   .transform((v) => (v ?? "").split(",").map((p) => p.trim()).filter(Boolean))
-  .pipe(z.array(z.enum(PLATFORMS, { message: "Pick Depop, Instagram or flea market." })))
+  .pipe(z.array(z.enum(PLATFORMS, { message: "Pick Depop, Instagram, Bloom or flea market." })))
   .transform(sortPlatforms);
 
 /** Storage path of an uploaded photo: items/<uuid>.webp or .jpg. Blocks path tricks. */

@@ -11,6 +11,7 @@ const current: ShopSettings = {
   fees: {
     DEPOP: { percent: 10, fixedCents: 30 },
     INSTAGRAM: { percent: 0, fixedCents: 0 },
+    BLOOM: { percent: 0, fixedCents: 0 },
     FLEA_MARKET: { percent: 0, fixedCents: 0 },
   },
   sources: ["Goodwill", "Salvation Army"],

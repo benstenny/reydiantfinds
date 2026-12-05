@@ -29,7 +29,7 @@ async function PackList() {
     return (
       <EmptyState
         message="Nothing to pack."
-        hint="When something sells on Depop or Instagram, it shows up here until you mark it shipped."
+        hint="When something sells on Depop, Instagram or Bloom, it shows up here until you mark it shipped."
       />
     );
   }
