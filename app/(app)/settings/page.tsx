@@ -31,6 +31,18 @@ export default function SettingsPage() {
         <ChevronRightIcon size={22} className="shrink-0 text-ink-lilac" />
       </Link>
 
+      {/* Step 1 of docs/plans/photo-background.md: try Copy Subject + Paste on her phone. */}
+      <Link
+        href="/settings/photo-test"
+        className={`${groupClass} -mt-5 mb-8 flex min-h-touch items-center justify-between gap-3 px-4 py-3 transition-transform duration-150 ease-out-expo active:scale-[0.98]`}
+      >
+        <span>
+          <span className="block text-[17px] font-bold">Try background cut-out (test)</span>
+          <span className="block text-[15px] text-muted">Remove a photo&apos;s background with your iPhone</span>
+        </span>
+        <ChevronRightIcon size={22} className="shrink-0 text-ink-lilac" />
+      </Link>
+
       <section aria-labelledby="look-heading" className="mb-8">
         <h2 id="look-heading" className="mb-2.5 px-1 text-[20px] font-bold">
           Look

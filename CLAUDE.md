@@ -97,6 +97,9 @@ Version 1.1 (only after she has used v1 for a few weeks)
   Settings tab, plus stale days, ship-within days and the background picker)
 - CSV import
 
+Next: guided background cut-out (iPhone "Copy Subject" + the app places the item on her background),
+see `docs/plans/photo-background.md`. Step 1 (test screen) is built; step 2 waits on her interview.
+
 Later, only if asked: shop branding (once she picks a name and style),
 best/worst brand and category stats, n8n digests and automated backups.
 
