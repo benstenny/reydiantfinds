@@ -204,36 +204,45 @@ export function PhotoEditor({ file, label, onUse, onCancel }: Props) {
     return canvasToJpegFile(photo, `${label.toLowerCase()}.jpg`);
   }
 
-  function usePhoto() {
-    setBusy(true);
+  /** Phones that can share files: Use photo also opens Save Image, so the photo lands in the camera roll. */
+  const canSaveToPhone = typeof navigator !== "undefined" && typeof navigator.canShare === "function";
+
+  /** The finished JPEG, or null after showing a problem. */
+  function makePhoto(): File | null {
+    setProblem(null);
     try {
       const photo = finishedPhoto();
-      if (photo) onUse(photo);
+      if (photo) return photo;
     } catch {
-      setProblem("Couldn't make the photo. Try once more.");
-      setBusy(false);
+      // Falls through to the problem below.
     }
+    setProblem("Couldn't make the photo. Try once more.");
+    return null;
   }
 
-  /** iPhone: opens the share sheet, where Save Image puts it in the camera roll. Computer: downloads it. */
-  async function saveToCameraRoll() {
-    setProblem(null);
-    let photo: File | null;
-    try {
-      photo = finishedPhoto();
-    } catch {
-      photo = null;
-    }
-    if (!photo) return setProblem("Couldn't make the photo. Try once more.");
+  /**
+   * Adds the photo to the item. On iPhone it first opens the share sheet, where Save Image puts it in
+   * the camera roll. The sheet must open straight from the tap, so the JPEG is made synchronously.
+   * Closing the sheet without saving still uses the photo.
+   */
+  async function usePhoto() {
+    const photo = makePhoto();
+    if (!photo) return;
+    setBusy(true);
     if (navigator.canShare?.({ files: [photo] })) {
       try {
         await navigator.share({ files: [photo] });
-      } catch (err) {
-        // Closing the share sheet isn't a problem.
-        if (!(err instanceof DOMException && err.name === "AbortError")) setProblem("Couldn't open Save. Try once more.");
+      } catch {
+        // Closing the sheet (or a failed share) shouldn't stop the photo being used.
       }
-      return;
     }
+    onUse(photo);
+  }
+
+  /** Computer: downloads a copy. */
+  function downloadPhoto() {
+    const photo = makePhoto();
+    if (!photo) return;
     const url = URL.createObjectURL(photo);
     Object.assign(document.createElement("a"), { href: url, download: photo.name }).click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -270,11 +279,21 @@ export function PhotoEditor({ file, label, onUse, onCancel }: Props) {
       <div className="mx-auto flex w-full max-w-[520px] flex-1 flex-col gap-5 px-gutter pt-3">
         {!editing ? (
           <>
+            {/* Edge to edge and as tall as fits, so the clothing is easy to hold and iPhone has more to work with. */}
             {/* eslint-disable-next-line @next/next/no-img-element -- a real <img> is what iPhone's Copy Subject works on */}
-            <img src={photoUrl} alt={`Your ${label.toLowerCase()} photo`} className="mx-auto max-h-[56dvh] w-auto max-w-full rounded-control object-contain" />
-            <p className="text-[15px] text-pretty">
-              <b>To remove the background:</b> press and hold the item until it lights up, tap <b>Copy Subject</b>, then tap Paste cut-out.
-            </p>
+            <img
+              src={photoUrl}
+              alt={`Your ${label.toLowerCase()} photo`}
+              className="-mx-gutter h-auto max-h-[62dvh] w-[calc(100%+2*var(--spacing-gutter))] max-w-none object-contain"
+            />
+            <div className="flex flex-col gap-1">
+              <p className="text-[15px] text-pretty">
+                <b>To remove the background:</b> press and hold the item until it lights up, tap <b>Copy Subject</b>, then tap Paste cut-out.
+              </p>
+              <p className="text-[13px] text-pretty text-muted">
+                No Copy Subject? Wait a second and hold the middle of the clothing, or do it in the Photos app and come back to paste.
+              </p>
+            </div>
             {problem && (
               <p role="alert" className="text-[15px] font-medium text-danger">
                 {problem}
@@ -419,10 +438,13 @@ export function PhotoEditor({ file, label, onUse, onCancel }: Props) {
               <button type="button" onClick={usePhoto} disabled={busy} className={primaryButtonClass}>
                 {busy ? "Saving…" : "Use photo"}
               </button>
-              <button type="button" onClick={saveToCameraRoll} disabled={busy} className={secondaryButtonClass}>
-                Save to camera roll
-              </button>
-              <p className="-mt-1 text-center text-[13px] text-muted">On iPhone, tap Save Image. Then tap Use photo to add it to the item.</p>
+              {canSaveToPhone ? (
+                <p className="-mt-1 text-center text-[13px] text-muted">Then tap Save Image to keep a copy in your camera roll.</p>
+              ) : (
+                <button type="button" onClick={downloadPhoto} disabled={busy} className={secondaryButtonClass}>
+                  Download a copy
+                </button>
+              )}
             </div>
           </>
         )}
