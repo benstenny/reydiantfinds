@@ -1,0 +1,381 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { ChevronLeftIcon } from "@/components/icons";
+import { Chips } from "@/components/ui/chips";
+import { chipClass, labelClass, primaryButtonClass, secondaryButtonClass } from "@/components/ui/styles";
+import { loadShopBackground } from "@/lib/photos/background-store";
+import {
+  MAX_ITEM_WIDTH,
+  MIN_ITEM_WIDTH,
+  PHOTO_SHAPES,
+  autoPlacement,
+  bottomPlacement,
+  describeLook,
+  fitPlacement,
+  type Placement,
+  type PhotoShape,
+  type Shadow,
+} from "@/lib/photos/editor";
+import { PasteProblem, readClipboardCutout, readCutout, type Cutout } from "@/lib/photos/paste";
+import { canvasToJpegFile, placeOnBackground, type Background } from "@/lib/photos/render";
+import { SHOP_BACKGROUND, SHOP_LOOK } from "@/lib/photos/shop-background";
+import { PlacementCanvas } from "./placement-canvas";
+
+type Props = {
+  /** The photo she just took or picked. */
+  file: File;
+  /** "Front", "Back" or "Styled". */
+  label: string;
+  /** The finished photo (or the original, if she skips the background). */
+  onUse: (file: File) => void;
+  onCancel: () => void;
+};
+
+/** A saved photo is a JPEG, which can't be see-through: with no background, it's on white. */
+const NO_BACKGROUND_FILL: Background = { color: "#ffffff" };
+
+const SHAPE_OPTIONS = (Object.keys(PHOTO_SHAPES) as PhotoShape[]).map((s) => ({ value: s, label: PHOTO_SHAPES[s].label }));
+/** Shop: the one from Settings. Custom: a picture she picks for this photo only. */
+type BackgroundMode = "shop" | "custom" | "none";
+const BACKGROUND_OPTIONS = [
+  { value: "shop", label: "Shop background" },
+  { value: "custom", label: "Custom" },
+  { value: "none", label: "None" },
+];
+const SHADOW_OPTIONS = [
+  { value: "on", label: "Drop shadow" },
+  { value: "off", label: "None" },
+];
+
+/**
+ * Full screen, over the item form. Step 1: the photo large, so she can press and hold the item
+ * and tap Copy Subject, then Paste cut-out (or use the photo as it is). Step 2: the editing page,
+ * like Canva: the cut-out on its own, then "Auto adjust" puts it on the shop background in the
+ * shop look; she can still move, resize, turn and shadow it. "Use photo" hands the JPEG to the tile.
+ */
+export function PhotoEditor({ file, label, onUse, onCancel }: Props) {
+  const [photoUrl] = useState(() => URL.createObjectURL(file));
+  const [cutout, setCutout] = useState<Cutout | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [shopBackground, setShopBackground] = useState<Background>({ color: SHOP_BACKGROUND.color });
+  const [backgroundMode, setBackgroundMode] = useState<BackgroundMode>("none");
+  const [customBackground, setCustomBackground] = useState<Background | null>(null);
+  const customInputRef = useRef<HTMLInputElement>(null);
+  const [shape, setShape] = useState<PhotoShape>(SHOP_LOOK.shape);
+  const [placement, setPlacement] = useState<Placement | null>(null);
+  const [shadow, setShadow] = useState<Shadow>({ ...SHOP_LOOK.shadow, on: false });
+  const frame = PHOTO_SHAPES[shape];
+  const background = backgroundMode === "shop" ? shopBackground : backgroundMode === "custom" ? customBackground : null;
+
+  useEffect(() => () => URL.revokeObjectURL(photoUrl), [photoUrl]);
+  useEffect(() => void loadShopBackground().then(setShopBackground), []);
+
+  // Full screen: stop the form behind from scrolling.
+  useEffect(() => {
+    const before = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = before;
+    };
+  }, []);
+
+  /** Auto adjust: the shop background, with the shop look (shape, size, position, shadow). */
+  function autoAdjust(target: Cutout) {
+    setShape(SHOP_LOOK.shape);
+    setShadow(SHOP_LOOK.shadow);
+    setPlacement(autoPlacement(target.bounds, SHOP_LOOK));
+    // Keeps her custom picture if she chose one; otherwise the shop background.
+    setBackgroundMode(backgroundMode === "custom" && customBackground ? "custom" : "shop");
+  }
+
+  /** A custom background for this photo only (Settings changes the shop one). */
+  async function pickCustomBackground(picked: File | undefined) {
+    if (customInputRef.current) customInputRef.current.value = "";
+    if (!picked) return;
+    try {
+      const image = await createImageBitmap(picked);
+      setCustomBackground({ image, width: image.width, height: image.height });
+      setBackgroundMode("custom");
+      setProblem(null);
+    } catch {
+      setProblem("Couldn't open that picture. Try a different one.");
+    }
+  }
+
+  function chooseBackground(mode: BackgroundMode) {
+    setBackgroundMode(mode);
+    // First time on Custom: ask for the picture straight away.
+    if (mode === "custom" && !customBackground) customInputRef.current?.click();
+  }
+
+  /** A fresh paste: the cut-out on its own, fitted, ready to edit. */
+  function start(next: Cutout) {
+    setCutout(next);
+    setPlacement(fitPlacement(next.bounds, frame));
+    setShadow((s) => ({ ...s, on: false }));
+    setBackgroundMode("none");
+    setProblem(null);
+  }
+
+  async function paste(read: () => Promise<Cutout>) {
+    setBusy(true);
+    setProblem(null);
+    try {
+      start(await read());
+    } catch (err) {
+      setProblem(err instanceof PasteProblem ? err.message : "Couldn't paste. Copy the item again, then try once more.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // On a computer: Ctrl+V / Cmd+V a cut-out PNG.
+  useEffect(() => {
+    if (cutout) return;
+    const onPaste = (e: ClipboardEvent) => {
+      const pasted = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith("image/"));
+      if (!pasted) return;
+      e.preventDefault();
+      void paste(() => readCutout(pasted));
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- paste only uses state setters and `frame`
+  }, [cutout, frame]);
+
+  /** The finished photo as a JPEG (synchronous, see canvasToJpegFile). */
+  function finishedPhoto(): File | null {
+    if (!cutout || !placement) return null;
+    const photo = placeOnBackground(cutout.canvas, cutout.bounds, background ?? NO_BACKGROUND_FILL, frame, placement, shadow);
+    return canvasToJpegFile(photo, `${label.toLowerCase()}.jpg`);
+  }
+
+  function usePhoto() {
+    setBusy(true);
+    try {
+      const photo = finishedPhoto();
+      if (photo) onUse(photo);
+    } catch {
+      setProblem("Couldn't make the photo. Try once more.");
+      setBusy(false);
+    }
+  }
+
+  /** iPhone: opens the share sheet, where Save Image puts it in the camera roll. Computer: downloads it. */
+  async function saveToCameraRoll() {
+    setProblem(null);
+    let photo: File | null;
+    try {
+      photo = finishedPhoto();
+    } catch {
+      photo = null;
+    }
+    if (!photo) return setProblem("Couldn't make the photo. Try once more.");
+    if (navigator.canShare?.({ files: [photo] })) {
+      try {
+        await navigator.share({ files: [photo] });
+      } catch (err) {
+        // Closing the share sheet isn't a problem.
+        if (!(err instanceof DOMException && err.name === "AbortError")) setProblem("Couldn't open Save. Try once more.");
+      }
+      return;
+    }
+    const url = URL.createObjectURL(photo);
+    Object.assign(document.createElement("a"), { href: url, download: photo.name }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  const editing = cutout && placement;
+  const setShadowPart = (patch: Partial<Shadow>) => setShadow((s) => ({ ...s, ...patch }));
+
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${label} photo`}
+      className="fixed inset-0 z-50 flex flex-col overflow-y-auto overscroll-contain bg-bg pt-[env(safe-area-inset-top)] pb-[calc(env(safe-area-inset-bottom)+16px)]"
+    >
+      <header className="sticky top-0 z-10 flex min-h-touch items-center justify-between gap-2 bg-bar-glass px-2 backdrop-blur-md">
+        <button
+          type="button"
+          onClick={editing ? () => setCutout(null) : onCancel}
+          className="flex min-h-touch items-center gap-1 px-2 text-[17px] font-semibold text-ink-violet"
+        >
+          {editing ? (
+            <>
+              <ChevronLeftIcon size={22} /> Back
+            </>
+          ) : (
+            "Cancel"
+          )}
+        </button>
+        <h2 className="text-[17px] font-bold">{label} photo</h2>
+        <span className="w-[72px]" aria-hidden />
+      </header>
+
+      <div className="mx-auto flex w-full max-w-[520px] flex-1 flex-col gap-5 px-gutter pt-3">
+        {!editing ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element -- a real <img> is what iPhone's Copy Subject works on */}
+            <img src={photoUrl} alt={`Your ${label.toLowerCase()} photo`} className="mx-auto max-h-[56dvh] w-auto max-w-full rounded-control object-contain" />
+            <p className="text-[15px] text-pretty">
+              <b>To remove the background:</b> press and hold the item until it lights up, tap <b>Copy Subject</b>, then tap Paste cut-out.
+            </p>
+            {problem && (
+              <p role="alert" className="text-[15px] font-medium text-danger">
+                {problem}
+              </p>
+            )}
+            <div className="mt-auto flex flex-col gap-3">
+              <button type="button" onClick={() => paste(readClipboardCutout)} disabled={busy} className={primaryButtonClass}>
+                {busy ? "Pasting…" : "Paste cut-out"}
+              </button>
+              <button type="button" onClick={() => onUse(file)} disabled={busy} className={secondaryButtonClass}>
+                Use photo as it is
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <PlacementCanvas
+              cutout={cutout.canvas}
+              bounds={cutout.bounds}
+              background={background}
+              frame={frame}
+              placement={placement}
+              shadow={shadow}
+              onChange={setPlacement}
+            />
+            <p className="-mt-2 text-center text-[13px] text-muted">Drag to move · pinch to resize and turn</p>
+
+            <div className="flex flex-col gap-1.5">
+              <button type="button" onClick={() => autoAdjust(cutout)} className={secondaryButtonClass}>
+                Auto adjust
+              </button>
+              <p className="text-center text-[13px] text-muted">Puts it on the shop background, sized and centred, with a soft shadow.</p>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <ToolButton onClick={() => setPlacement(fitPlacement(cutout.bounds, frame))}>Fit</ToolButton>
+              <ToolButton onClick={() => setPlacement({ ...placement, cx: 0.5, cy: 0.5 })}>Centre</ToolButton>
+              <ToolButton onClick={() => setPlacement(bottomPlacement(cutout.bounds, placement, frame))}>Bottom</ToolButton>
+              <ToolButton onClick={() => setPlacement({ ...placement, rotation: 0 })}>Straighten</ToolButton>
+            </div>
+
+            <Slider
+              id="item-width"
+              label="Size"
+              value={Math.round(placement.width * 100)}
+              min={MIN_ITEM_WIDTH * 100}
+              max={MAX_ITEM_WIDTH * 100}
+              unit="%"
+              onChange={(v) => setPlacement({ ...placement, width: v / 100 })}
+            />
+            <Slider id="item-rotation" label="Turn" value={Math.round(placement.rotation)} min={-180} max={180} unit="°" onChange={(v) => setPlacement({ ...placement, rotation: v })} />
+
+            {/* Keyed by their value, so Auto adjust updates the chips too. */}
+            <div className="flex flex-col gap-2">
+              <Chips
+                key={`bg-${backgroundMode}`}
+                name="photo-background"
+                label="Background"
+                options={BACKGROUND_OPTIONS}
+                defaultValue={backgroundMode}
+                onChange={(v) => chooseBackground(v as BackgroundMode)}
+              />
+              <input ref={customInputRef} type="file" accept="image/*" className="sr-only" onChange={(e) => pickCustomBackground(e.target.files?.[0])} />
+              {backgroundMode === "custom" && (
+                <button type="button" onClick={() => customInputRef.current?.click()} className={`${chipClass} w-fit`}>
+                  {customBackground ? "Change picture" : "Upload a picture"}
+                </button>
+              )}
+            </div>
+
+            <Chips
+              key={`shape-${shape}`}
+              name="photo-shape"
+              label="Shape"
+              options={SHAPE_OPTIONS}
+              defaultValue={shape}
+              onChange={(v) => {
+                const next = v as PhotoShape;
+                setShape(next);
+                setPlacement(fitPlacement(cutout.bounds, PHOTO_SHAPES[next]));
+              }}
+            />
+
+            <Chips
+              key={`shadow-${shadow.on}`}
+              name="photo-shadow"
+              label="Shadow"
+              options={SHADOW_OPTIONS}
+              defaultValue={shadow.on ? "on" : "off"}
+              onChange={(v) => setShadowPart({ on: v === "on" })}
+            />
+            {shadow.on && (
+              <div className="-mt-2 grid grid-cols-2 gap-x-4 gap-y-1">
+                <Slider id="shadow-offset" label="Offset" value={shadow.offset} min={0} max={100} onChange={(v) => setShadowPart({ offset: v })} />
+                <Slider id="shadow-direction" label="Direction" value={shadow.direction} min={-180} max={180} unit="°" onChange={(v) => setShadowPart({ direction: v })} />
+                <Slider id="shadow-blur" label="Blur" value={shadow.blur} min={0} max={100} onChange={(v) => setShadowPart({ blur: v })} />
+                <Slider id="shadow-transparency" label="Transparency" value={shadow.transparency} min={0} max={100} onChange={(v) => setShadowPart({ transparency: v })} />
+              </div>
+            )}
+
+            <p className="tabular text-center text-[13px] text-muted">{describeLook(shape, placement, shadow)}</p>
+            {!background && <p className="text-center text-[13px] text-muted">No background yet: it saves on white.</p>}
+            {problem && (
+              <p role="alert" className="text-[15px] font-medium text-danger">
+                {problem}
+              </p>
+            )}
+            <div className="mt-auto flex flex-col gap-3">
+              <button type="button" onClick={usePhoto} disabled={busy} className={primaryButtonClass}>
+                {busy ? "Saving…" : "Use photo"}
+              </button>
+              <button type="button" onClick={saveToCameraRoll} disabled={busy} className={secondaryButtonClass}>
+                Save to camera roll
+              </button>
+              <p className="-mt-1 text-center text-[13px] text-muted">On iPhone, tap Save Image. Then tap Use photo to add it to the item.</p>
+            </div>
+          </>
+        )}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+function ToolButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} className={chipClass}>
+      {children}
+    </button>
+  );
+}
+
+function Slider(props: { id: string; label: string; value: number; min: number; max: number; unit?: string; onChange: (value: number) => void }) {
+  return (
+    <div className="flex flex-col">
+      <label htmlFor={props.id} className={`${labelClass} flex justify-between`}>
+        {props.label}
+        <span className="tabular font-semibold text-muted">
+          {props.value}
+          {props.unit}
+        </span>
+      </label>
+      <input
+        id={props.id}
+        type="range"
+        min={props.min}
+        max={props.max}
+        step={1}
+        value={props.value}
+        onChange={(e) => props.onChange(Number(e.target.value))}
+        className="h-11 w-full accent-accent"
+      />
+    </div>
+  );
+}

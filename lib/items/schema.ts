@@ -105,6 +105,8 @@ export const itemFormSchema = z
     photoFrontPath: photoPath,
     photoBackPath: photoPath,
     photoStyledPath: photoPath,
+    /** The edited listing photo, separate from the inventory three. */
+    photoListingPath: photoPath,
 
     ...measurementShape,
   })
@@ -157,6 +159,7 @@ export const ITEM_FORM_FIELDS = [
   "photoFrontPath",
   "photoBackPath",
   "photoStyledPath",
+  "photoListingPath",
   ...MEASUREMENT_KEYS.map(measurementField),
 ] as const satisfies readonly (keyof ItemFormInput)[];
 

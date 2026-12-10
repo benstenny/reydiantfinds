@@ -1,6 +1,6 @@
 # Plan: guided background cut-out
 
-Status: **Step 1 built** (test screen). **Step 2 waits on the owner's interview** with the seller.
+Status: **Built into the item photo tiles**, with a Canva-style editor. Waiting on her background picture and favourite look.
 
 ## Why
 She photographs each item, cuts it out of its background, and places it on the same background every time. It's her tried-and-true routine, so all her photos match. Doing that by hand in another app is slow.
@@ -18,55 +18,53 @@ Options we considered and set aside:
 - **Gemini image editing.** It can subtly change the item, which is risky when all sales are final.
 
 ## How it works for her
-1. She takes or picks a photo.
-2. A "Remove background" screen shows the photo large: *"Press and hold the item until it lights up, then tap **Copy Subject**."* The first time, a short animation shows where to press.
-3. She taps **Paste cutout**. iPhone shows its Paste bubble and she taps it.
+1. On the item, below the inventory photos (Front, Back, Styled: plain, no editor), she taps the **Listing** tile and takes or picks a photo, taps **From front photo** to start from the front, or taps **Edit** under a listing photo already there. Only the listing photo (`photo_listing_path`, migration 0007) opens the editor.
+2. The photo opens large: *"Press and hold the item until it lights up, tap **Copy Subject**, then tap Paste cut-out."*
+3. She taps **Paste cut-out**. iPhone shows its Paste bubble and she taps it.
 4. The app checks the paste is see-through:
-   - If it is, the app places the item on her background and shows the result. **Save** uploads it as the item's photo.
+   - If it is, the editing page opens with the cut-out on its own (checkerboard). **Auto adjust** puts it on the shop
+     background in the shop look (`SHOP_LOOK` in `lib/photos/shop-background.ts`: shape, margin, position, shadow).
+     She can still drag, pinch, resize, turn and change the shadow, then taps **Use photo** and it uploads as that tile's photo.
    - If not: *"That still has its background. Press and hold the item until it lights up, then tap Copy Subject."*
-5. **Skip for now** keeps the original photo.
+5. **Use photo as it is** skips the background (for example, for the styled mannequin shot).
+6. **Settings > Photo background** lets her choose her own background (saved in the photo bucket under `settings/`,
+   see `lib/photos/background-store.ts`) or go back to the original (`public/photo-background.jpg`).
 
 This needs iOS 16 or later (about iPhone XS and newer).
 
-## Step 1: device test screen (done)
-- **Settings > Try background cut-out (test)** opens `/settings/photo-test`.
-  - `app/(app)/settings/photo-test/page.tsx` holds the page.
-  - `components/photo-test/cutout-test.tsx` holds the screen.
-  - It shows the photo as a real `<img>`, because Copy Subject only works on real images.
-  - Paste uses `navigator.clipboard.read()`. On a desktop, Ctrl+V or Cmd+V works too.
-  - It reports "Transparent: yes/no" and the size, and previews the cut-out on a checkerboard and on a background.
-  - Nothing is saved.
-- `lib/photos/cutout.ts` holds the logic:
-  - `hasTransparency`, `subjectBounds` and `fitSubject`: pure functions, tested in `cutout.test.ts`.
-  - `placeOnBackground`: the browser canvas composite.
-  - `DEFAULT_LAYOUT`: 1200×1500 (4:5), 8% padding, centred, soft shadow.
-- **To do at the interview:** open the installed home-screen app on her iPhone, go to Settings > Try background cut-out, then pick a photo, hold, Copy Subject and Paste. Note whether it says "Transparent: yes".
-  - If Copy Subject doesn't appear inside the installed app, try the same page in Safari. If it works there, Step 2 needs the Safari fallback below.
+## What's built
+- **Where:** the Listing photo tile on the add/edit item form (`components/item-form/photo-picker.tsx` with `editable`). Picking a photo opens
+  `components/photos/photo-editor.tsx` full screen (in a portal, so the glass card behind can't trap it).
+  - **Step 1:** the photo as a real `<img>` (Copy Subject only works on real images), then **Paste cut-out**
+    (`navigator.clipboard.read()`; Ctrl+V or Cmd+V on a computer) or **Use photo as it is**.
+  - **Step 2, Canva-style editing** on `components/photos/placement-canvas.tsx`:
+    - drag to move; pinch to resize and turn; snaps to the centre lines and to straight, with pink guides;
+    - Fit, Centre, Bottom and Straighten buttons; Size and Turn sliders; shape (tall 4:5 or square);
+    - drop shadow like Canva's: offset, direction, blur, transparency;
+    - a one-line summary of the look, so a favourite can be made the default.
+  - **Use photo** makes a 1200×1500 (or 1500×1500) JPEG; the tile uploads it with `uploadItemPhoto` as before.
+- **Logic** (`lib/photos/`):
+  - `cutout.ts`: `hasTransparency`, `subjectBounds`, `scaleToFit` (cut-outs are worked on at 2000px max, under
+    iPhone Safari's canvas limit), `fitSubject`. Tested.
+  - `editor.ts`: placement (move, resize, rotate, snap, Fit, Bottom), shadow maths, `describeLook`. Tested.
+  - `paste.ts`: reading the pasted cut-out (browser only). `render.ts`: `placeOnBackground` (browser only).
+- **Shop background:** her original in `public/photo-background.jpg` (set in `lib/photos/shop-background.ts`), or her own from Settings > Photo background. Was a plain colour until her picture was added as
+  `public/photo-background.jpg` (then set `image` there). Every photo uses it, so they match; changing it later
+  is replacing that file. No database change.
 
-## Step 2: full guided flow (after the interview)
-- **Settings > Photos:**
-  - Her background image, uploaded to the `item-photos` bucket.
-  - Her layout preset: shape (square or 4:5), item size %, centred or standing on the bottom edge, shadow on or off.
-  - Migration `0007_photo_background.sql` adds `photo_background_path` (text) and `photo_layout` (jsonb) to `settings`.
-- **Photo slot flow** in `components/item-form/photo-picker.tsx`:
-  - After a photo is taken or picked, a "Remove background" sheet opens, with the steps from "How it works for her".
-  - **Paste cutout** calls `placeOnBackground` with her background and layout, then shows a preview.
-  - **Save** uploads with the existing `uploadItemPhoto` (`lib/photo-upload.ts`), which already compresses to about 1600px.
-  - **Skip for now** keeps the original.
-  - She can turn off the first-time animation.
-- **Fallback** only if Step 1 shows Copy Subject fails in the installed app: a button that opens the photo in Safari for the cut-out, then back to Paste.
-- Update the How to use page (`app/(app)/settings/help/page.tsx`), the README and DESIGN.md.
-- Tests:
-  - the layout preset schema (Zod);
-  - `fitSubject` with her real preset;
-  - the transparency check on a non-cut-out paste.
+## Next
+- Add her background picture (above).
+- When she has a favourite look, make it the starting point: `fitPlacement` / `DEFAULT_SHADOW` in `editor.ts`
+  (send the summary line from the editor).
+- Only if Copy Subject doesn't appear inside the installed home-screen app: a button that opens the photo in
+  Safari for the cut-out, then back to Paste.
+- Later, only if she wants to change the background herself: a Settings > Photos upload and a `settings` column.
 
 ### Bring from the interview
 - Her background image (or colour).
 - 2 or 3 finished photos next to their originals, to match the size, position and shadow.
 - Mannequin or flat lay.
 - Her iPhone model and iOS version.
-- The result of the Step 1 test on her phone.
 
 ## Picking this up on another computer
 Chat history doesn't move between computers, but this file does.

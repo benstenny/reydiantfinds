@@ -24,6 +24,7 @@ function form(overrides: Record<string, string> = {}): Record<string, string> {
     photoFrontPath: "",
     photoBackPath: "",
     photoStyledPath: "",
+    photoListingPath: "",
     flaws: "",
     washed: "",
     ...overrides,
@@ -109,9 +110,11 @@ describe("parseItemForm", () => {
 
   it("accepts real photo paths and blocks anything else", () => {
     expect(parseItemForm(form({ photoFrontPath: PHOTO })).ok).toBe(true);
+    expect(parseItemForm(form({ photoListingPath: PHOTO })).ok).toBe(true);
     expect(parseItemForm(form({ photoFrontPath: PHOTO.replace(".webp", ".jpg") })).ok).toBe(true);
     for (const bad of ["../secret.webp", "items/abc.webp", "other/" + PHOTO.slice(6), PHOTO + ".exe"]) {
       expect(parseItemForm(form({ photoStyledPath: bad })).ok).toBe(false);
+      expect(parseItemForm(form({ photoListingPath: bad })).ok).toBe(false);
     }
   });
 

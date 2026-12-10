@@ -49,6 +49,8 @@ export type ItemFormDefaults = {
   listedOn?: readonly Platform[];
   listPrice?: number | null;
   photos?: Partial<Record<PhotoSlot, { path: string | null; url: string | null }>>;
+  /** The edited listing photo (item on the shop background), for Depop and other listings. */
+  listingPhoto?: { path: string | null; url: string | null };
 };
 
 export type FormCategory = { id: string; name: string; skuPrefix: string };
@@ -245,6 +247,8 @@ function ItemFields({
   const dateRef = useRef<HTMLInputElement>(null);
   const [categoryId, setCategoryId] = useState(values.categoryId ?? "");
   const [cost, setCost] = useState<number | null>(values.sourceCost ?? null);
+  // The front photo showing now, so the listing photo can start from it.
+  const [frontPreview, setFrontPreview] = useState<string | null>(values.photos?.front?.url ?? null);
 
   // New items default to today in her time zone (the server only knows UTC).
   useEffect(() => {
@@ -273,12 +277,35 @@ function ItemFields({
               initialUrl={values.photos?.[slot]?.url ?? null}
               error={errors[PHOTO_FIELD[slot]]}
               onUploadingChange={onUploadingChange}
+              onPreviewChange={slot === "front" ? setFrontPreview : undefined}
             />
           ))}
         </div>
         <p className="mt-2 text-[13px] text-pretty text-muted">
           Front, back, then styled on the mannequin.{creating && " Add them now or later."}
         </p>
+
+        {/* The edited photo for Depop and other listings: the only one that opens the background editor. */}
+        <div className="mt-5 flex items-start gap-3">
+          <div className="w-1/3 shrink-0 lg:w-2/5">
+            <PhotoPicker
+              name="photoListingPath"
+              label="Listing"
+              initialPath={values.listingPhoto?.path ?? null}
+              initialUrl={values.listingPhoto?.url ?? null}
+              error={errors.photoListingPath}
+              onUploadingChange={onUploadingChange}
+              editable
+              copyFrom={{ label: "Front", url: frontPreview }}
+            />
+          </div>
+          <div className="flex flex-col gap-1 pt-1">
+            <h3 className="text-[15px] font-bold">Listing photo</h3>
+            <p className="text-[13px] text-pretty text-muted">
+              The one for Depop and your other listings, on the shop background. Take a new photo, or start from the front photo.
+            </p>
+          </div>
+        </div>
       </section>
 
       <div className="flex min-w-0 flex-col gap-6">

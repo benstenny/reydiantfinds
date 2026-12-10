@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_LAYOUT, fitSubject, hasTransparency, subjectBounds, type Pixels } from "./cutout";
+import { DEFAULT_LAYOUT, fitSubject, hasTransparency, scaleToFit, subjectBounds, type Pixels } from "./cutout";
 
 /** A width x height image, fully clear, with a solid box at (x, y, w, h). */
 function image(width: number, height: number, box?: { x: number; y: number; w: number; h: number }): Pixels {
@@ -41,6 +41,21 @@ describe("subjectBounds", () => {
 
   it("is null when there's nothing there", () => {
     expect(subjectBounds(image(8, 8))).toBeNull();
+  });
+});
+
+describe("scaleToFit", () => {
+  it("shrinks a huge cut-out (48MP iPhone photo) to the longest side, keeping its shape", () => {
+    expect(scaleToFit(8064, 6048)).toEqual({ width: 2000, height: 1500 });
+    expect(scaleToFit(3000, 6000)).toEqual({ width: 1000, height: 2000 });
+  });
+
+  it("leaves a small cut-out alone (never enlarges)", () => {
+    expect(scaleToFit(900, 1200)).toEqual({ width: 900, height: 1200 });
+  });
+
+  it("never returns an empty size", () => {
+    expect(scaleToFit(10000, 1)).toEqual({ width: 2000, height: 1 });
   });
 });
 

@@ -47,6 +47,8 @@ export type ItemRow = {
   photo_front_path: string | null;
   photo_back_path: string | null;
   photo_styled_path: string | null;
+  /** The edited listing photo (item on the shop background), separate from the inventory three. */
+  photo_listing_path: string | null;
   source: string | null;
   source_cost: number;
   acquired_date: string;
@@ -98,15 +100,21 @@ export async function getFormSettings(): Promise<FormSettings> {
 }
 
 /** Returns the item and short-lived links to its photos, or null if it doesn't exist. */
-export async function getItem(id: string): Promise<{ item: ItemRow; photoUrls: PhotoUrls } | null> {
+export async function getItem(
+  id: string,
+): Promise<{ item: ItemRow; photoUrls: PhotoUrls; listingPhotoUrl: string | null } | null> {
   const supabase = await createClient();
   const { data: item, error } = await supabase.from("items").select("*").eq("id", id).maybeSingle<ItemRow>();
   if (error) throw new Error(`Couldn't load the item: ${error.message}`);
   if (!item) return null;
 
-  const urls = await Promise.all(PHOTO_SLOTS.map((slot) => signedPhotoUrl(item[PHOTO_COLUMN[slot]])));
+  const [listingPhotoUrl, ...urls] = await Promise.all([
+    // Undefined until migration 0007 has run.
+    signedPhotoUrl(item.photo_listing_path ?? null),
+    ...PHOTO_SLOTS.map((slot) => signedPhotoUrl(item[PHOTO_COLUMN[slot]])),
+  ]);
   const photoUrls = Object.fromEntries(PHOTO_SLOTS.map((slot, i) => [slot, urls[i]])) as PhotoUrls;
-  return { item, photoUrls };
+  return { item, photoUrls, listingPhotoUrl };
 }
 
 export async function signedPhotoUrl(path: string | null): Promise<string | null> {
@@ -265,6 +273,7 @@ function toColumns(values: ItemFormValues) {
     photo_front_path: values.photoFrontPath,
     photo_back_path: values.photoBackPath,
     photo_styled_path: values.photoStyledPath,
+    photo_listing_path: values.photoListingPath,
   };
 }
 
@@ -290,9 +299,9 @@ export async function updateItem(id: string, values: ItemFormValues): Promise<vo
 
   const { data: before, error: readError } = await supabase
     .from("items")
-    .select("photo_front_path, photo_back_path, photo_styled_path, listed_date, status")
+    .select("photo_front_path, photo_back_path, photo_styled_path, photo_listing_path, listed_date, status")
     .eq("id", id)
-    .single<Pick<ItemRow, PhotoColumn | "listed_date" | "status">>();
+    .single<Pick<ItemRow, PhotoColumn | "photo_listing_path" | "listed_date" | "status">>();
   if (readError) throw new Error(`Couldn't find the item: ${readError.message}`);
 
   // The edit form can't change a sold, shipped or returned item's status.
@@ -311,8 +320,8 @@ export async function updateItem(id: string, values: ItemFormValues): Promise<vo
   if (error) throw new Error(`Couldn't save the item: ${error.message}`);
 
   // Photos that were replaced or removed: tidy them up (best effort).
-  const kept = new Set(PHOTO_SLOTS.map((slot) => columns[PHOTO_COLUMN[slot]]));
-  const orphans = PHOTO_SLOTS.map((slot) => before[PHOTO_COLUMN[slot]]).filter(
+  const kept = new Set([...PHOTO_SLOTS.map((slot) => columns[PHOTO_COLUMN[slot]]), columns.photo_listing_path]);
+  const orphans = [...PHOTO_SLOTS.map((slot) => before[PHOTO_COLUMN[slot]]), before.photo_listing_path].filter(
     (path): path is string => !!path && !kept.has(path),
   );
   if (orphans.length) await supabase.storage.from(PHOTO_BUCKET).remove(orphans);
@@ -526,12 +535,13 @@ export async function deleteItemForever(id: string): Promise<void> {
   const supabase = await createClient();
   const { data: item, error: loadError } = await supabase
     .from("items")
-    .select("photo_front_path, photo_back_path, photo_styled_path, ship_proof_path")
+    .select("photo_front_path, photo_back_path, photo_styled_path, photo_listing_path, ship_proof_path")
     .eq("id", id)
     .maybeSingle<{
       photo_front_path: string | null;
       photo_back_path: string | null;
       photo_styled_path: string | null;
+      photo_listing_path: string | null;
       ship_proof_path: string | null;
     }>();
   if (loadError) throw new Error(`Couldn't load the item: ${loadError.message}`);
@@ -545,7 +555,7 @@ export async function deleteItemForever(id: string): Promise<void> {
     throw new Error(`Couldn't delete the item: ${error.message}`);
   }
 
-  const paths = [item.photo_front_path, item.photo_back_path, item.photo_styled_path, item.ship_proof_path].filter(
+  const paths = [item.photo_front_path, item.photo_back_path, item.photo_styled_path, item.photo_listing_path, item.ship_proof_path].filter(
     (p): p is string => !!p,
   );
   if (paths.length) {

@@ -46,7 +46,8 @@ saying it isn't connected yet. That's expected. Do step 2 next.
    [`supabase/migrations/0003_instagram.sql`](supabase/migrations/0003_instagram.sql), then
    [`supabase/migrations/0004_ai_usage.sql`](supabase/migrations/0004_ai_usage.sql) (the daily cap for price help), then
    [`supabase/migrations/0005_allow_full_delete.sql`](supabase/migrations/0005_allow_full_delete.sql) (lets "Delete forever" remove sold items), then
-   [`supabase/migrations/0006_bloom.sql`](supabase/migrations/0006_bloom.sql) (adds Bloom as a place to sell).
+   [`supabase/migrations/0006_bloom.sql`](supabase/migrations/0006_bloom.sql) (adds Bloom as a place to sell), then
+   [`supabase/migrations/0007_listing_photo.sql`](supabase/migrations/0007_listing_photo.sql) (the separate listing photo).
    Together they create the items, categories, expenses and settings tables, the private photo
    bucket, and the security rules. Run each file once, in order.
    **Already set up before?** Just run the files you haven't run yet.

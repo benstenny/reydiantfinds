@@ -2,7 +2,7 @@
  * Background cut-out helpers. Her iPhone does the cut-out itself ("Copy Subject": press and hold
  * the item in a photo); the app reads the pasted image, checks it really has a transparent
  * background, and places the item on her standard background at the same size and position
- * every time. The maths here is pure (testable); placeOnBackground is browser only.
+ * every time. The maths here is pure (testable); drawing is in render.ts (browser only).
  */
 
 /** The parts of ImageData these helpers need (plain objects work in tests). */
@@ -42,6 +42,18 @@ export function subjectBounds(pixels: Pixels): Rect | null {
   return maxX < 0 ? null : { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 };
 }
 
+/**
+ * The longest side a pasted cut-out is worked on at. iPhone Safari caps how big a canvas can be
+ * (a 48MP photo is over it), and the finished photo is only 1200x1500, so bigger gains nothing.
+ */
+export const MAX_CUTOUT_SIDE = 2000;
+
+/** The size to work on an image at: shrunk to fit `max` on its longest side, never enlarged. */
+export function scaleToFit(width: number, height: number, max = MAX_CUTOUT_SIDE): { width: number; height: number } {
+  const scale = Math.min(1, max / Math.max(width, height, 1));
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
+
 export type Layout = {
   /** Output size in pixels, e.g. 1200x1500 for 4:5. */
   width: number;
@@ -73,37 +85,3 @@ export function fitSubject(bounds: Rect, layout: Layout): Rect {
   return { x, y, width, height };
 }
 
-export type Background = { color: string } | { image: CanvasImageSource; width: number; height: number };
-
-/**
- * Browser only. Draws her background (a colour, or her backdrop photo filling the frame),
- * then the item, sized and placed by fitSubject, with an optional soft shadow. Returns a canvas
- * so the caller can preview it or turn it into a file.
- */
-export function placeOnBackground(cutout: CanvasImageSource, bounds: Rect, background: Background, layout: Layout = DEFAULT_LAYOUT) {
-  const canvas = document.createElement("canvas");
-  canvas.width = layout.width;
-  canvas.height = layout.height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Couldn't prepare the photo.");
-  ctx.imageSmoothingQuality = "high";
-
-  if ("color" in background) {
-    ctx.fillStyle = background.color;
-    ctx.fillRect(0, 0, layout.width, layout.height);
-  } else {
-    // Cover the frame, cropping the backdrop rather than stretching it.
-    const scale = Math.max(layout.width / background.width, layout.height / background.height);
-    const w = background.width * scale, h = background.height * scale;
-    ctx.drawImage(background.image, (layout.width - w) / 2, (layout.height - h) / 2, w, h);
-  }
-
-  const dest = fitSubject(bounds, layout);
-  if (layout.shadow) {
-    ctx.shadowColor = "rgb(0 0 0 / 0.22)";
-    ctx.shadowBlur = Math.round(layout.width * 0.03);
-    ctx.shadowOffsetY = Math.round(layout.width * 0.012);
-  }
-  ctx.drawImage(cutout, bounds.x, bounds.y, bounds.width, bounds.height, dest.x, dest.y, dest.width, dest.height);
-  return canvas;
-}

@@ -35,7 +35,7 @@ async function EditItem({ params }: { params: Promise<{ id: string }> }) {
 
   const [found, categories, settings] = await Promise.all([getItem(id), getCategories(), getFormSettings()]);
   if (!found) notFound();
-  const { item, photoUrls } = found;
+  const { item, photoUrls, listingPhotoUrl } = found;
 
   // Sold, shipped and returned items keep their status; the form only offers the early ones.
   const editableStatus = ["SOURCED", "NEEDS_PHOTOS", "LISTED"].includes(item.status);
@@ -102,6 +102,7 @@ async function EditItem({ params }: { params: Promise<{ id: string }> }) {
             back: { path: item.photo_back_path, url: photoUrls.back },
             styled: { path: item.photo_styled_path, url: photoUrls.styled },
           },
+          listingPhoto: { path: item.photo_listing_path ?? null, url: listingPhotoUrl },
         }}
       />
 

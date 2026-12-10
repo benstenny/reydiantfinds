@@ -50,7 +50,8 @@ copy-paste listing text. Depop, Instagram, Bloom and flea market are labels on a
 - id, sku (auto, short, e.g. "TOP-0042", prefix from category, never reused)
 - title, brand, category (from a managed list), size, color, condition, description, flaws
 - measurements (jsonb, inches; which ones depend on the category, see `lib/items/measurements.ts`)
-- photos: photo_front_path, photo_back_path, photo_styled_path (compressed, in Supabase Storage)
+- photos: photo_front_path, photo_back_path, photo_styled_path (inventory photos, compressed, in Supabase Storage),
+  plus photo_listing_path: the edited listing photo for Depop etc. (item on the shop background; migration 0007)
 - washed (bool): the one prep step that can't be worked out from other fields
 - source, sourceCost (cents), acquiredDate, storageLocation
 - status: SOURCED | NEEDS_PHOTOS | LISTED | SOLD | SHIPPED (RETURNED exists but has no UI: final sale)
@@ -97,8 +98,9 @@ Version 1.1 (only after she has used v1 for a few weeks)
   Settings tab, plus stale days, ship-within days and the background picker)
 - CSV import
 
-Next: guided background cut-out (iPhone "Copy Subject" + the app places the item on her background),
-see `docs/plans/photo-background.md`. Step 1 (test screen) is built; step 2 waits on her interview.
+Background cut-out (iPhone "Copy Subject" + the app places the item on the shop background) is built
+into the photo tiles, with a Canva-style editor; see `docs/plans/photo-background.md`. Waiting on her
+background picture and favourite look (to make it the default).
 
 Later, only if asked: shop branding (once she picks a name and style),
 best/worst brand and category stats, n8n digests and automated backups.

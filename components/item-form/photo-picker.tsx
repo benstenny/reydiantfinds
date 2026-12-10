@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CameraIcon } from "@/components/icons";
+import { PhotoEditor } from "@/components/photos/photo-editor";
 import { uploadItemPhoto } from "@/lib/photo-upload";
 
 type Props = {
@@ -13,6 +14,12 @@ type Props = {
   initialUrl: string | null;
   error?: string;
   onUploadingChange: (name: string, uploading: boolean) => void;
+  /** The listing photo: picking opens the photo editor (shop background), and it has an Edit button. */
+  editable?: boolean;
+  /** Listing photo: start the editor from another tile's photo (the front), without retaking it. */
+  copyFrom?: { label: string; url: string | null };
+  /** Tells the form the photo now showing (blob: or signed URL), e.g. so the listing tile can copy the front. */
+  onPreviewChange?: (url: string | null) => void;
 };
 
 type State =
@@ -22,12 +29,26 @@ type State =
   | { kind: "failed"; message: string };
 
 /**
- * One square photo tile. Picking a photo shrinks it and starts the upload
- * straight away, so saving the item doesn't wait. The phone offers camera or
- * camera roll (no `capture` attribute on purpose). Tap a filled tile to retake.
+ * One photo tile. Picking a photo shrinks it and uploads it straight away, so saving the item
+ * doesn't wait. The listing tile (`editable`) opens the photo editor first: remove the background
+ * with Copy Subject and place the item on the shop background. The phone offers camera or camera
+ * roll (no `capture` attribute on purpose). Tap a filled tile to retake.
  */
-export function PhotoPicker({ name, label, initialPath, initialUrl, error, onUploadingChange }: Props) {
+export function PhotoPicker({
+  name,
+  label,
+  initialPath,
+  initialUrl,
+  error,
+  onUploadingChange,
+  editable = false,
+  copyFrom,
+  onPreviewChange,
+}: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const [editing, setEditing] = useState<File | null>(null);
+  const [loadingEdit, setLoadingEdit] = useState(false);
+  const [editProblem, setEditProblem] = useState<string | null>(null);
   const [state, setState] = useState<State>(
     initialPath && initialUrl ? { kind: "ready", path: initialPath, previewUrl: initialUrl } : { kind: "empty" },
   );
@@ -42,8 +63,18 @@ export function PhotoPicker({ name, label, initialPath, initialUrl, error, onUpl
     };
   }, [state]);
 
-  async function handleFile(file: File | undefined) {
+  const preview = "previewUrl" in state ? state.previewUrl : null;
+  useEffect(() => onPreviewChange?.(preview), [preview, onPreviewChange]);
+
+  /** Inventory tiles upload straight away; the listing tile opens the editor first (cancel keeps the tile as it was). */
+  function pickFile(file: File | undefined) {
+    if (inputRef.current) inputRef.current.value = "";
     if (!file) return;
+    if (editable) setEditing(file);
+    else void upload(file);
+  }
+
+  async function upload(file: File) {
     const previewUrl = URL.createObjectURL(file);
     setState({ kind: "uploading", previewUrl });
     try {
@@ -52,12 +83,25 @@ export function PhotoPicker({ name, label, initialPath, initialUrl, error, onUpl
       setState({ kind: "ready", path, previewUrl: URL.createObjectURL(file) });
     } catch (err) {
       setState({ kind: "failed", message: err instanceof Error ? err.message : "The photo didn't upload." });
-    } finally {
-      if (inputRef.current) inputRef.current.value = "";
     }
   }
 
-  const preview = "previewUrl" in state ? state.previewUrl : null;
+  /** Opens the editor on a photo by URL: the one in this tile, or the front photo. */
+  async function editFrom(url: string) {
+    setLoadingEdit(true);
+    setEditProblem(null);
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error("not found");
+      const blob = await response.blob();
+      setEditing(new File([blob], `${label.toLowerCase()}.jpg`, { type: blob.type || "image/jpeg" }));
+    } catch {
+      setEditProblem("Couldn't open that photo. Check your connection and try again.");
+    } finally {
+      setLoadingEdit(false);
+    }
+  }
+
   const message = state.kind === "failed" ? state.message : error;
   const inputId = `${name}-file`;
 
@@ -70,8 +114,20 @@ export function PhotoPicker({ name, label, initialPath, initialUrl, error, onUpl
         type="file"
         accept="image/*"
         className="sr-only"
-        onChange={(e) => handleFile(e.target.files?.[0])}
+        onChange={(e) => pickFile(e.target.files?.[0])}
       />
+
+      {editing && (
+        <PhotoEditor
+          file={editing}
+          label={label}
+          onCancel={() => setEditing(null)}
+          onUse={(file) => {
+            setEditing(null);
+            void upload(file);
+          }}
+        />
+      )}
 
       <button
         type="button"
@@ -104,19 +160,43 @@ export function PhotoPicker({ name, label, initialPath, initialUrl, error, onUpl
         )}
       </button>
 
-      {state.kind === "ready" && (
+      {editable && state.kind !== "ready" && state.kind !== "uploading" && copyFrom?.url && (
         <button
           type="button"
-          onClick={() => setState({ kind: "empty" })}
-          className="min-h-touch text-[15px] font-medium text-muted"
+          onClick={() => editFrom(copyFrom.url!)}
+          disabled={loadingEdit}
+          className="min-h-touch text-[15px] font-semibold text-ink-violet"
         >
-          Remove
+          {loadingEdit ? "Opening…" : `From ${copyFrom.label.toLowerCase()} photo`}
         </button>
       )}
 
-      {message && (
+      {state.kind === "ready" && (
+        <div className="flex justify-between gap-1">
+          {editable && (
+            <button
+              type="button"
+              onClick={() => editFrom(state.previewUrl)}
+              disabled={loadingEdit}
+              className="min-h-touch flex-1 text-[15px] font-semibold text-ink-violet"
+              aria-label={`Edit ${label.toLowerCase()} photo: put it on the shop background`}
+            >
+              {loadingEdit ? "Opening…" : "Edit"}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setState({ kind: "empty" })}
+            className="min-h-touch flex-1 text-[15px] font-medium text-muted"
+          >
+            Remove
+          </button>
+        </div>
+      )}
+
+      {(message || editProblem) && (
         <p className="text-[13px] font-medium text-danger" role="alert">
-          {message}
+          {message ?? editProblem}
         </p>
       )}
     </div>

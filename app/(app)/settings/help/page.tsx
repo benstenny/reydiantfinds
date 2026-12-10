@@ -9,13 +9,14 @@ type Section = { title: string; intro: string; steps?: string[]; points?: string
 /** Plain-language guide to the whole app, in the order she uses it: add, prep, sell, pack, money. */
 const SECTIONS: Section[] = [
   {
-    title: "Add a find",
+    title: "Add an item",
     intro: "Tap the round + at the bottom. Only the title is needed, so you can add a piece in seconds at the store and finish it later.",
     points: [
       "Title and category (tap a chip, like Tops). The category gives it a code like TOP-0042.",
       "Cost: what you paid.",
       "Where you got it and storage spot (like “Tops bin”). The app remembers your last ones.",
       "Photos: front, back and styled. Add them now or later.",
+      "Listing photo: the one for Depop, on the shop background. Tap the Listing tile (or From front photo), press and hold the item until it lights up, tap Copy Subject, then Paste cut-out. Tap Auto adjust, move or resize it if you like, then Use photo. Or tap Use photo as it is. Save to camera roll keeps a copy on your phone. Under Background, Custom uses a picture of your own for that photo; change the shop background in Settings > Photo background.",
       "More details: brand, size, color, condition, flaws, notes, and the Washed switch.",
       "Help me price this: searches Google for similar pieces and suggests a price, with its sources.",
     ],
