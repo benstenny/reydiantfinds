@@ -46,7 +46,7 @@ on the login and in empty states, never behind lists or forms.
   pairing here is checked at 4.5:1 or better on the darkest page stop and on glass over it.
 - Icons come from `components/icons.tsx` (one stroke weight). No emoji or text glyphs as icons.
 - Copy is plain language and sentence case. Buttons use active verbs ("Add item", "Mark as sold").
-  Large titles are lowercase, like her shop name ("inventory", "money", "add a find").
+  Large titles are lowercase, like her shop name ("inventory", "money", "add an item").
 
 ## Tokens
 
@@ -179,7 +179,7 @@ Shapes follow the mockups: glass pills, indigo selected chips, gel primary butto
   Shipping (ship within N days), Budgets (stock, upkeep, live total), Suggestions (where I shop,
   storage spots: removable chips plus an add field). Short numbers are compact fields with the
   unit beside them ("30 days"). Log out at the bottom.
-- **Add a find** (`/items/new`) asks only what she knows at the rack: photos ("now or later"), title,
+- **Add an item** (`/items/new`) asks only what she knows at the rack: photos ("now or later"), title,
   category (compact chips, two rows), cost and storage spot, then one "More details" row (brand, size,
   color, condition, flaws, notes, where and when, washed, price and "Help me price this"). No status,
   "Listed on" or measurements on Add: new finds start as Sourced, and washing, measuring and listing

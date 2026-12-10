@@ -70,7 +70,7 @@ export function InventoryList({ items, staleDays, initialFilter, initialQuery }:
     return (
       <EmptyState
         message="Nothing in your bins yet."
-        hint="Add your first find. You can take its photos now or later."
+        hint="Add your first item. You can take its photos now or later."
         action={{ href: "/items/new", label: "Add item" }}
       />
     );
@@ -160,7 +160,7 @@ export function InventoryList({ items, staleDays, initialFilter, initialQuery }:
           (filter === "all" ? (
             <EmptyState
               message="Everything you've sold is shipped."
-              hint="Add your next find. Shipped items are under the “Shipped” filter."
+              hint="Add your next item. Shipped items are under the “Shipped” filter."
               action={{ href: "/items/new", label: "Add item" }}
             />
           ) : (

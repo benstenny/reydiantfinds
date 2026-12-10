@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Add item" };
 export default function NewItemPage() {
   return (
     <div className="mx-auto w-full max-w-page lg:max-w-wide">
-      <PageHeader title="add a find" back={{ href: "/", label: "Inventory" }} />
+      <PageHeader title="add an item" back={{ href: "/", label: "Inventory" }} />
       <Suspense fallback={<FormSkeleton />}>
         <NewItemForm />
       </Suspense>
