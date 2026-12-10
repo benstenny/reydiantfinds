@@ -304,6 +304,9 @@ function ItemFields({
             <p className="text-[13px] text-pretty text-muted">
               The one for Depop and your other listings, on the shop background. Take a new photo, or start from the front photo.
             </p>
+            <p className="text-[13px] text-pretty text-muted">
+              <b className="font-medium text-text">Tip:</b> plain wall that stands out from the clothes, good light, fill the frame. Cut-outs work best that way.
+            </p>
           </div>
         </div>
       </section>
