@@ -36,7 +36,9 @@ This needs iOS 16 or later (about iPhone XS and newer).
 - **Where:** the Listing photo tile on the add/edit item form (`components/item-form/photo-picker.tsx` with `editable`). Picking a photo opens
   `components/photos/photo-editor.tsx` full screen (in a portal, so the glass card behind can't trap it).
   - **Step 1:** the photo as a real `<img>` (Copy Subject only works on real images), then **Paste cut-out**
-    (`navigator.clipboard.read()`; Ctrl+V or Cmd+V on a computer) or **Use photo as it is**.
+    (`navigator.clipboard.read()`, preferring `image/png`; Ctrl+V or Cmd+V on a computer), **Choose cut-out**
+    (a see-through PNG saved from the Photos app: hold the item, Share, Save Image) or **Use photo as it is**.
+    Copy Subject doesn't always appear in the browser, so the hint points to the Photos app, where it's reliable.
   - **Step 2, Canva-style editing** on `components/photos/placement-canvas.tsx`:
     - drag to move; pinch to resize and turn; snaps to the centre lines and to straight, with pink guides;
     - Fit, Centre, Bottom and Straighten buttons; Size and Turn sliders; shape (tall 4:5 or square);
@@ -56,8 +58,8 @@ This needs iOS 16 or later (about iPhone XS and newer).
 - Add her background picture (above).
 - When she has a favourite look, make it the starting point: `fitPlacement` / `DEFAULT_SHADOW` in `editor.ts`
   (send the summary line from the editor).
-- Only if Copy Subject doesn't appear inside the installed home-screen app: a button that opens the photo in
-  Safari for the cut-out, then back to Paste.
+- If the Photos-app route is still too fiddly: automatic background removal in the browser (a model of
+  about 40-80 MB, one new dependency; check the model's licence allows a business).
 - Later, only if she wants to change the background herself: a Settings > Photos upload and a `settings` column.
 
 ### Bring from the interview

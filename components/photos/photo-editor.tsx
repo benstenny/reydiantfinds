@@ -21,7 +21,7 @@ import {
   type Point,
   type Shadow,
 } from "@/lib/photos/editor";
-import { PasteProblem, readClipboardCutout, readCutout, type Cutout } from "@/lib/photos/paste";
+import { NOT_SAVED_CUT_OUT, PasteProblem, readClipboardCutout, readCutout, type Cutout } from "@/lib/photos/paste";
 import { canvasToJpegFile, placeOnBackground, type Background } from "@/lib/photos/render";
 import { SHOP_BACKGROUND, SHOP_LOOK } from "@/lib/photos/shop-background";
 import { brushSegment, copyCanvas } from "@/lib/photos/brush";
@@ -76,6 +76,7 @@ export function PhotoEditor({ file, label, onUse, onCancel }: Props) {
   const [backgroundMode, setBackgroundMode] = useState<BackgroundMode>("none");
   const [customBackground, setCustomBackground] = useState<Background | null>(null);
   const customInputRef = useRef<HTMLInputElement>(null);
+  const cutoutInputRef = useRef<HTMLInputElement>(null);
   // Touch-up brush: the untouched cut-out (for Restore), Undo snapshots, and a counter that
   // tells the canvas to redraw after the brush paints the cut-out in place.
   const [tool, setTool] = useState<CanvasTool>("move");
@@ -181,6 +182,12 @@ export function PhotoEditor({ file, label, onUse, onCancel }: Props) {
     } finally {
       setBusy(false);
     }
+  }
+
+  /** A cut-out saved from the Photos app (hold the item, Share, Save Image): no clipboard needed. */
+  function chooseCutout(picked: File | undefined) {
+    if (cutoutInputRef.current) cutoutInputRef.current.value = "";
+    if (picked) void paste(() => readCutout(picked, NOT_SAVED_CUT_OUT));
   }
 
   // On a computer: Ctrl+V / Cmd+V a cut-out PNG.
@@ -291,7 +298,8 @@ export function PhotoEditor({ file, label, onUse, onCancel }: Props) {
                 <b>To remove the background:</b> press and hold the item until it lights up, tap <b>Copy Subject</b>, then tap Paste cut-out.
               </p>
               <p className="text-[13px] text-pretty text-muted">
-                No Copy Subject? Wait a second and hold the middle of the clothing, or do it in the Photos app and come back to paste.
+                No Copy Subject? Open the photo in the Photos app instead, hold the item and tap Copy, then come back and tap Paste cut-out.
+                Or tap Share, then Save Image, and use Choose cut-out.
               </p>
             </div>
             {problem && (
@@ -302,6 +310,10 @@ export function PhotoEditor({ file, label, onUse, onCancel }: Props) {
             <div className="mt-auto flex flex-col gap-3">
               <button type="button" onClick={() => paste(readClipboardCutout)} disabled={busy} className={primaryButtonClass}>
                 {busy ? "Pasting…" : "Paste cut-out"}
+              </button>
+              <input ref={cutoutInputRef} type="file" accept="image/png,image/*" className="sr-only" onChange={(e) => chooseCutout(e.target.files?.[0])} />
+              <button type="button" onClick={() => cutoutInputRef.current?.click()} disabled={busy} className={secondaryButtonClass}>
+                Choose cut-out
               </button>
               <button type="button" onClick={() => onUse(file)} disabled={busy} className={secondaryButtonClass}>
                 Use photo as it is
