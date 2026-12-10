@@ -12,16 +12,28 @@ import {
   PHOTO_SHAPES,
   autoPlacement,
   bottomPlacement,
+  cutoutScale,
   describeLook,
   fitPlacement,
+  frameToCutout,
   type Placement,
   type PhotoShape,
+  type Point,
   type Shadow,
 } from "@/lib/photos/editor";
 import { PasteProblem, readClipboardCutout, readCutout, type Cutout } from "@/lib/photos/paste";
 import { canvasToJpegFile, placeOnBackground, type Background } from "@/lib/photos/render";
 import { SHOP_BACKGROUND, SHOP_LOOK } from "@/lib/photos/shop-background";
-import { PlacementCanvas } from "./placement-canvas";
+import { brushSegment, copyCanvas } from "@/lib/photos/brush";
+import { PlacementCanvas, type CanvasTool } from "./placement-canvas";
+
+/** Undo keeps the last few strokes (each is a full copy of the cut-out, so not too many). */
+const MAX_UNDO = 6;
+const TOOL_OPTIONS = [
+  { value: "move", label: "Move" },
+  { value: "erase", label: "Erase" },
+  { value: "restore", label: "Restore" },
+];
 
 type Props = {
   /** The photo she just took or picked. */
@@ -64,6 +76,14 @@ export function PhotoEditor({ file, label, onUse, onCancel }: Props) {
   const [backgroundMode, setBackgroundMode] = useState<BackgroundMode>("none");
   const [customBackground, setCustomBackground] = useState<Background | null>(null);
   const customInputRef = useRef<HTMLInputElement>(null);
+  // Touch-up brush: the untouched cut-out (for Restore), Undo snapshots, and a counter that
+  // tells the canvas to redraw after the brush paints the cut-out in place.
+  const [tool, setTool] = useState<CanvasTool>("move");
+  const [brushRadius, setBrushRadius] = useState(36);
+  const [revision, setRevision] = useState(0);
+  const [undoCount, setUndoCount] = useState(0);
+  const originalRef = useRef<HTMLCanvasElement | null>(null);
+  const undoRef = useRef<ImageData[]>([]);
   const [shape, setShape] = useState<PhotoShape>(SHOP_LOOK.shape);
   const [placement, setPlacement] = useState<Placement | null>(null);
   const [shadow, setShadow] = useState<Shadow>({ ...SHOP_LOOK.shadow, on: false });
@@ -118,6 +138,37 @@ export function PhotoEditor({ file, label, onUse, onCancel }: Props) {
     setShadow((s) => ({ ...s, on: false }));
     setBackgroundMode("none");
     setProblem(null);
+    originalRef.current = copyCanvas(next.canvas);
+    undoRef.current = [];
+    setUndoCount(0);
+    setTool("move");
+  }
+
+  /** Before each brush stroke: remember the cut-out, so Undo can bring it back. */
+  function brushStart() {
+    const ctx = cutout?.canvas.getContext("2d");
+    if (!cutout || !ctx) return;
+    undoRef.current = [...undoRef.current, ctx.getImageData(0, 0, cutout.canvas.width, cutout.canvas.height)].slice(-MAX_UNDO);
+    setUndoCount(undoRef.current.length);
+  }
+
+  /** One brush segment, from finished-photo pixels to the cut-out's own pixels. */
+  function brush(from: Point, to: Point) {
+    if (!cutout || !placement || !originalRef.current || tool === "move") return;
+    const a = frameToCutout(from, cutout.bounds, placement, frame);
+    const b = frameToCutout(to, cutout.bounds, placement, frame);
+    const radius = brushRadius * cutoutScale(cutout.bounds, placement, frame);
+    brushSegment(cutout.canvas, originalRef.current, a, b, radius, tool);
+    setRevision((r) => r + 1);
+  }
+
+  function undoBrush() {
+    const last = undoRef.current.at(-1);
+    if (!cutout || !last) return;
+    cutout.canvas.getContext("2d")?.putImageData(last, 0, 0);
+    undoRef.current = undoRef.current.slice(0, -1);
+    setUndoCount(undoRef.current.length);
+    setRevision((r) => r + 1);
   }
 
   async function paste(read: () => Promise<Cutout>) {
@@ -248,8 +299,41 @@ export function PhotoEditor({ file, label, onUse, onCancel }: Props) {
               placement={placement}
               shadow={shadow}
               onChange={setPlacement}
+              tool={tool}
+              brushRadius={brushRadius}
+              onBrushStart={brushStart}
+              onBrush={brush}
+              revision={revision}
             />
-            <p className="-mt-2 text-center text-[13px] text-muted">Drag to move · pinch to resize and turn</p>
+            <p className="-mt-2 text-center text-[13px] text-muted">
+              {tool === "move"
+                ? "Drag to move · pinch to resize and turn"
+                : tool === "erase"
+                  ? "Paint over leftover bits to erase them"
+                  : "Paint over erased parts to bring them back"}
+            </p>
+
+            {/* Touch-up: erase leftover bits (hanger, stand, old background) or bring them back. */}
+            <div className="flex flex-col gap-2">
+              <Chips
+                key={`tool-${tool}`}
+                name="photo-tool"
+                label="Touch up"
+                options={TOOL_OPTIONS}
+                defaultValue={tool}
+                onChange={(v) => setTool(v as CanvasTool)}
+              />
+              {tool !== "move" && (
+                <div className="flex items-end gap-3">
+                  <div className="flex-1">
+                    <Slider id="brush-size" label="Brush size" value={brushRadius} min={8} max={120} onChange={setBrushRadius} />
+                  </div>
+                  <button type="button" onClick={undoBrush} disabled={undoCount === 0} className={`${chipClass} mb-0.5 disabled:opacity-50`}>
+                    Undo
+                  </button>
+                </div>
+              )}
+            </div>
 
             <div className="flex flex-col gap-1.5">
               <button type="button" onClick={() => autoAdjust(cutout)} className={secondaryButtonClass}>

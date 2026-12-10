@@ -75,6 +75,28 @@ export function placementRect(bounds: Rect, p: Placement, frame: Frame): Rect {
   return { x: p.cx * frame.width - width / 2, y: p.cy * frame.height - height / 2, width, height };
 }
 
+export type Point = { x: number; y: number };
+
+/** How many cut-out pixels one finished-photo pixel covers (for the brush size). */
+export function cutoutScale(bounds: Rect, p: Placement, frame: Frame): number {
+  return bounds.width / (p.width * frame.width);
+}
+
+/**
+ * Where a point on the finished photo lands on the cut-out, undoing the move, resize and turn,
+ * so the Erase and Restore brushes paint the right pixels.
+ */
+export function frameToCutout(point: Point, bounds: Rect, p: Placement, frame: Frame): Point {
+  const dest = placementRect(bounds, p, frame);
+  const dx = point.x - (dest.x + dest.width / 2);
+  const dy = point.y - (dest.y + dest.height / 2);
+  const a = (-p.rotation * Math.PI) / 180;
+  const localX = dx * Math.cos(a) - dy * Math.sin(a);
+  const localY = dx * Math.sin(a) + dy * Math.cos(a);
+  const scale = cutoutScale(bounds, p, frame);
+  return { x: bounds.x + (localX + dest.width / 2) * scale, y: bounds.y + (localY + dest.height / 2) * scale };
+}
+
 /**
  * One step of a gesture: move by (dx, dy) output pixels, grow by `scale` (1 = same size) and turn
  * by `rotate` degrees. The centre stays on the frame and the size stays within limits.

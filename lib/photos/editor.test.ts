@@ -6,7 +6,9 @@ import {
   PHOTO_SHAPES,
   autoPlacement,
   bottomPlacement,
+  cutoutScale,
   describeLook,
+  frameToCutout,
   fitPlacement,
   normalizeAngle,
   placementRect,
@@ -64,6 +66,32 @@ describe("bottomPlacement", () => {
     expect(p.cx).toBe(0.5);
     expect(p.width).toBe(0.25);
     expect(Math.round(r.y + r.height)).toBe(1380); // 8% above the 1500px bottom
+  });
+});
+
+describe("frameToCutout", () => {
+  // The item sits at x 300–900, y 150–1350 on the photo; on the cut-out it's 400 x 800 at (0, 0).
+  it("maps the photo back onto the cut-out", () => {
+    expect(frameToCutout({ x: 300, y: 150 }, item, centred, tall)).toEqual({ x: 0, y: 0 });
+    expect(frameToCutout({ x: 600, y: 750 }, item, centred, tall)).toEqual({ x: 200, y: 400 });
+    expect(frameToCutout({ x: 900, y: 1350 }, item, centred, tall)).toEqual({ x: 400, y: 800 });
+  });
+
+  it("allows for where the item sits inside its cut-out", () => {
+    const offset = { ...item, x: 50, y: 20 };
+    expect(frameToCutout({ x: 300, y: 150 }, offset, centred, tall)).toEqual({ x: 50, y: 20 });
+  });
+
+  it("undoes the turn", () => {
+    // Turned 90° clockwise, the item's top-left corner ends up at the photo's top-right of the box.
+    const turned = { ...centred, rotation: 90 };
+    const p = frameToCutout({ x: 600 + 600, y: 750 - 300 }, item, turned, tall);
+    expect(p.x).toBeCloseTo(0, 6);
+    expect(p.y).toBeCloseTo(0, 6);
+  });
+
+  it("gives the brush scale", () => {
+    expect(cutoutScale(item, centred, tall)).toBeCloseTo(400 / 600, 6);
   });
 });
 

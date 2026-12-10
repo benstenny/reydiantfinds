@@ -2,8 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Rect } from "@/lib/photos/cutout";
-import { snapPlacement, transformPlacement, type Frame, type Guides, type Placement, type Shadow } from "@/lib/photos/editor";
+import { snapPlacement, transformPlacement, type Frame, type Guides, type Placement, type Point, type Shadow } from "@/lib/photos/editor";
 import { placeOnBackground, type Background } from "@/lib/photos/render";
+
+/** Move: drag and pinch the item. Erase / Restore: one finger paints with the brush. */
+export type CanvasTool = "move" | "erase" | "restore";
 
 type Props = {
   cutout: HTMLCanvasElement;
@@ -15,24 +18,48 @@ type Props = {
   shadow: Shadow;
   /** Called when a drag or pinch ends, with the (snapped) new placement. */
   onChange: (placement: Placement) => void;
+  tool: CanvasTool;
+  /** Brush radius in finished-photo pixels. */
+  brushRadius: number;
+  /** Brush strokes, in finished-photo pixels: start (once per stroke), then each segment. */
+  onBrushStart: () => void;
+  onBrush: (from: Point, to: Point) => void;
+  /** Goes up when the cut-out's pixels change (the brush paints the cut-out canvas in place). */
+  revision: number;
 };
 
-type Point = { x: number; y: number };
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const angle = (a: Point, b: Point) => (Math.atan2(a.y - b.y, a.x - b.x) * 180) / Math.PI;
 
 /**
  * The live photo, edited by hand like Canva: drag with one finger (or the mouse) to move, pinch
  * with two to resize and turn. Snaps to the centre lines and to straight, with pink guides.
+ * With the Erase or Restore brush, one finger paints instead, and a circle shows the brush.
  */
-export function PlacementCanvas({ cutout, bounds, background, frame, placement, shadow, onChange }: Props) {
+export function PlacementCanvas({
+  cutout,
+  bounds,
+  background,
+  frame,
+  placement,
+  shadow,
+  onChange,
+  tool,
+  brushRadius,
+  onBrushStart,
+  onBrush,
+  revision,
+}: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pointers = useRef(new Map<number, Point>());
   // The unsnapped placement during a gesture, so she can drag past a guide.
   const raw = useRef<Placement | null>(null);
   const [live, setLive] = useState<{ placement: Placement; guides: Guides } | null>(null);
+  // Where the brush is while she paints (drawn as a circle, never saved).
+  const [brushAt, setBrushAt] = useState<Point | null>(null);
   const shown = live?.placement ?? placement;
   const guides = live?.guides;
+  const painting = tool !== "move";
 
   useEffect(() => {
     const frameId = requestAnimationFrame(() => {
@@ -44,9 +71,23 @@ export function PlacementCanvas({ cutout, bounds, background, frame, placement, 
       if (canvas.height !== frame.height) canvas.height = frame.height;
       ctx.clearRect(0, 0, frame.width, frame.height);
       ctx.drawImage(photo, 0, 0);
+
+      // Editor-only marks: never in the saved photo.
+      const accent = getComputedStyle(canvas).getPropertyValue("--accent").trim() || "#e0469c";
+      if (brushAt) {
+        ctx.lineWidth = Math.max(2, frame.width * 0.003);
+        ctx.setLineDash([]);
+        ctx.strokeStyle = "rgb(255 255 255 / 0.9)";
+        ctx.beginPath();
+        ctx.arc(brushAt.x, brushAt.y, brushRadius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = accent;
+        ctx.beginPath();
+        ctx.arc(brushAt.x, brushAt.y, brushRadius + ctx.lineWidth, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       if (!guides || !(guides.vertical || guides.horizontal || guides.straight)) return;
-      // Guides only show in the editor, never in the saved photo.
-      ctx.strokeStyle = getComputedStyle(canvas).getPropertyValue("--accent").trim() || "#e0469c";
+      ctx.strokeStyle = accent;
       ctx.lineWidth = Math.max(2, frame.width * 0.004);
       ctx.setLineDash([frame.width * 0.02, frame.width * 0.012]);
       ctx.beginPath();
@@ -61,25 +102,42 @@ export function PlacementCanvas({ cutout, bounds, background, frame, placement, 
       ctx.stroke();
     });
     return () => cancelAnimationFrame(frameId);
-  }, [cutout, bounds, background, frame, shown, shadow, guides]);
+  }, [cutout, bounds, background, frame, shown, shadow, guides, brushAt, brushRadius, revision]);
 
   /** A pointer's position in finished-photo pixels (the canvas is shown smaller than it is). */
   function toPhoto(e: React.PointerEvent): Point {
     const rect = canvasRef.current!.getBoundingClientRect();
     const k = frame.width / rect.width;
-    return { x: e.clientX * k, y: e.clientY * k };
+    return { x: (e.clientX - rect.left) * k, y: (e.clientY - rect.top) * k };
   }
 
   function onPointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
     e.currentTarget.setPointerCapture(e.pointerId);
-    pointers.current.set(e.pointerId, toPhoto(e));
+    const at = toPhoto(e);
+    if (painting) {
+      // One finger paints; a second finger is ignored.
+      if (pointers.current.size > 0) return;
+      pointers.current.set(e.pointerId, at);
+      onBrushStart();
+      onBrush(at, at);
+      setBrushAt(at);
+      return;
+    }
+    pointers.current.set(e.pointerId, at);
     raw.current ??= placement;
   }
 
   function onPointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
     const prev = pointers.current.get(e.pointerId);
-    if (!prev || !raw.current) return;
+    if (!prev) return;
     const next = toPhoto(e);
+    if (painting) {
+      onBrush(prev, next);
+      pointers.current.set(e.pointerId, next);
+      setBrushAt(next);
+      return;
+    }
+    if (!raw.current) return;
     let step: Parameters<typeof transformPlacement>[1];
     const otherId = [...pointers.current.keys()].find((id) => id !== e.pointerId);
     const other = otherId === undefined ? undefined : pointers.current.get(otherId);
@@ -101,7 +159,11 @@ export function PlacementCanvas({ cutout, bounds, background, frame, placement, 
   }
 
   function onPointerEnd(e: React.PointerEvent<HTMLCanvasElement>) {
-    pointers.current.delete(e.pointerId);
+    if (!pointers.current.delete(e.pointerId)) return;
+    if (painting) {
+      setBrushAt(null);
+      return;
+    }
     if (pointers.current.size > 0 || !raw.current) return;
     onChange(snapPlacement(raw.current).placement);
     raw.current = null;
@@ -114,12 +176,18 @@ export function PlacementCanvas({ cutout, bounds, background, frame, placement, 
       width={frame.width}
       height={frame.height}
       role="img"
-      aria-label="Your photo. Drag to move the item, pinch to resize and turn it."
+      aria-label={
+        painting
+          ? `Your photo. Paint to ${tool === "erase" ? "erase bits of the item" : "bring back erased bits"}.`
+          : "Your photo. Drag to move the item, pinch to resize and turn it."
+      }
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd}
       onPointerCancel={onPointerEnd}
-      className="mx-auto block h-auto max-h-[52dvh] w-auto max-w-full cursor-grab touch-none rounded-control shadow-card select-none active:cursor-grabbing"
+      className={`mx-auto block h-auto max-h-[52dvh] w-auto max-w-full touch-none rounded-control shadow-card select-none ${
+        painting ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing"
+      }`}
       style={
         background
           ? undefined
